@@ -45,7 +45,7 @@ make run      # downloads the last 365 days, builds tables, writes docs/index.ht
 make test
 ```
 
-Open `docs/index.html` in a browser to see the dashboard. To replay a saved response without internet: `PYTHONPATH=src python3 -m weather_pipeline run --from-file data/raw/<file>.json`.
+Open `docs/index.html` in a browser to see the dashboard (the version in this repository was built from real data for 8 December 2025 to 7 December 2026). It uses no external libraries, so it also works offline. To replay a saved response without internet: `PYTHONPATH=src python3 -m weather_pipeline run --from-file data/raw/<file>.json`.
 
 ## Tests
 

@@ -115,9 +115,11 @@ def test_impossible_temperature_is_caught(con):
     assert quality.has_errors(list(results.values()))
 
 
-def test_incomplete_day_is_a_warning_not_an_error(con):
-    short = synthetic_payload(START, 24 * 2 + 10)  # last day only has a few hours
-    load_and_transform(con, short)
+def test_gap_inside_the_series_is_a_warning_not_an_error(con):
+    gappy = json.loads(json.dumps(PAYLOAD))
+    for series in gappy["hourly"].values():
+        del series[40:50]  # ten missing hours in the middle of the period
+    load_and_transform(con, gappy)
     results = {r.check.name: r for r in quality.run_checks(con)}
     assert results["days_are_complete"].violations >= 1
     assert not quality.has_errors(list(results.values()))
@@ -125,6 +127,13 @@ def test_incomplete_day_is_a_warning_not_an_error(con):
     days_in_month = con.execute("select sum(days) from monthly_summary").fetchone()[0]
     all_days = con.execute("select count(*) from daily_weather").fetchone()[0]
     assert days_in_month < all_days
+
+
+def test_partial_edge_days_do_not_raise_a_warning(con):
+    short = synthetic_payload(START, 24 * 2 + 10)  # last day only has a few hours
+    load_and_transform(con, short)
+    results = {r.check.name: r for r in quality.run_checks(con)}
+    assert results["days_are_complete"].violations == 0
 
 
 def test_report_is_written(con, tmp_path):

@@ -71,8 +71,11 @@ CHECKS = [
     Check(
         "days_are_complete",
         "warn",
-        "Every day has 23 to 25 hourly readings",
-        "select count(*) from daily_weather where not is_complete",
+        "Every day between the first and the last has 23 to 25 hourly readings "
+        "(the two edge days can be partial because the request is in UTC)",
+        "select count(*) from daily_weather where not is_complete "
+        "and day > (select min(day) from daily_weather) "
+        "and day < (select max(day) from daily_weather)",
     ),
 ]
 

@@ -8,8 +8,6 @@ from pathlib import Path
 
 from .quality import CheckResult
 
-CHART_JS = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
-
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,6 +29,9 @@ TEMPLATE = """<!DOCTYPE html>
   table { width:100%; border-collapse:collapse; font-size:.92rem; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
   .ok { color:#1f7a4d; font-weight:600; } .bad { color:var(--red); font-weight:600; }
+  .chart svg { width:100%; height:auto; display:block; }
+  .legend { display:flex; gap:14px; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
+  .legend i { display:inline-block; width:12px; height:3px; margin-right:6px; vertical-align:middle; }
   footer { color:var(--muted); font-size:.82rem; margin-top:20px; }
 </style>
 </head>
@@ -39,13 +40,12 @@ TEMPLATE = """<!DOCTYPE html>
   <h1>Zurich weather</h1>
   <p class="sub" id="range"></p>
   <div class="tiles" id="tiles"></div>
-  <div class="card"><h2>Daily temperature (min, average, max, degrees C)</h2><canvas id="temp" height="110"></canvas></div>
-  <div class="card"><h2>Daily precipitation (mm)</h2><canvas id="rain" height="90"></canvas></div>
+  <div class="card"><h2>Daily temperature (min, average, max, degrees C)</h2><div class="legend" id="temp-legend"></div><div class="chart" id="temp"></div></div>
+  <div class="card"><h2>Daily precipitation (mm)</h2><div class="chart" id="rain"></div></div>
   <div class="card"><h2>Monthly summary</h2><div style="overflow-x:auto"><table id="months"></table></div></div>
   <div class="card"><h2>Data quality checks</h2><div style="overflow-x:auto"><table id="checks"></table></div></div>
   <footer>Weather data by Open-Meteo.com (CC BY 4.0). Built __GENERATED__ by zurich-weather-pipeline.</footer>
 </main>
-<script src="__CHART_JS__"></script>
 <script>
 const DATA = __DATA__;
 const el = (id) => document.getElementById(id);
@@ -63,14 +63,52 @@ const tiles = [
 ];
 el("tiles").innerHTML = tiles.map(t => `<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join("");
 
-new Chart(el("temp"), { type:"line", data:{ labels:days, datasets:[
-  { label:"Max", data:DATA.daily.map(d=>d.temp_max_c), borderColor:"#d3261b", pointRadius:0, borderWidth:1.5 },
-  { label:"Average", data:DATA.daily.map(d=>d.temp_avg_c), borderColor:"#5b6475", pointRadius:0, borderWidth:1.5 },
-  { label:"Min", data:DATA.daily.map(d=>d.temp_min_c), borderColor:"#1f5f8b", pointRadius:0, borderWidth:1.5 } ]},
-  options:{ interaction:{mode:"index",intersect:false}, scales:{ x:{ ticks:{ maxTicksLimit:10 } } } } });
-new Chart(el("rain"), { type:"bar", data:{ labels:days, datasets:[
-  { label:"Precipitation (mm)", data:DATA.daily.map(d=>d.precipitation_mm), backgroundColor:"#1f5f8b" } ]},
-  options:{ scales:{ x:{ ticks:{ maxTicksLimit:10 } } } } });
+function niceTicks(min, max, n) {
+  const span = (max - min) || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const ticks = [];
+  for (let v = Math.floor(min / step) * step; v <= Math.ceil(max / step) * step + 1e-9; v += step) ticks.push(+v.toFixed(6));
+  return ticks;
+}
+function drawChart(host, labels, series, kind, unit) {
+  const W = 900, H = 300, m = { l: 48, r: 12, t: 12, b: 28 }, n = labels.length;
+  const values = series.flatMap(s => s.data).filter(v => v !== null);
+  if (!values.length) { host.textContent = "No data yet"; return; }
+  const ticks = niceTicks(kind === "bar" ? 0 : Math.min(...values), Math.max(...values), 5);
+  const lo = ticks[0], hi = ticks[ticks.length - 1], band = (W - m.l - m.r) / n;
+  const x = i => m.l + (i + 0.5) * band;
+  const y = v => m.t + (hi - v) * (H - m.t - m.b) / (hi - lo);
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${unit} chart">`;
+  ticks.forEach(t => {
+    out += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#dfe3ea"/>` +
+           `<text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="#5b6475">${t}</text>`;
+  });
+  const marks = Math.min(6, n);
+  for (let k = 0; k < marks; k++) {
+    const i = marks === 1 ? 0 : Math.round(k * (n - 1) / (marks - 1));
+    out += `<text x="${x(i)}" y="${H - 8}" text-anchor="${k === marks - 1 && marks > 1 ? "end" : "middle"}" font-size="12" fill="#5b6475">${labels[i].slice(0, 7)}</text>`;
+  }
+  if (lo < 0) out += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="#5b6475" stroke-dasharray="3 3"/>`;
+  series.forEach(s => {
+    if (kind === "bar") {
+      s.data.forEach((v, i) => {
+        if (v === null) return;
+        out += `<rect x="${x(i) - band * 0.4}" y="${y(v)}" width="${band * 0.8}" height="${Math.max(0, y(0) - y(v))}" fill="${s.color}"><title>${labels[i]}: ${v} ${unit}</title></rect>`;
+      });
+    } else {
+      const pts = s.data.map((v, i) => v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(" ");
+      out += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    }
+  });
+  host.innerHTML = out + "</svg>";
+}
+el("temp-legend").innerHTML = [["Max", "#d3261b"], ["Average", "#5b6475"], ["Min", "#1f5f8b"]]
+  .map(l => `<span><i style="background:${l[1]}"></i>${l[0]}</span>`).join("");
+drawChart(el("temp"), days, [
+  { data: DATA.daily.map(d => d.temp_max_c), color: "#d3261b" },
+  { data: DATA.daily.map(d => d.temp_avg_c), color: "#5b6475" },
+  { data: DATA.daily.map(d => d.temp_min_c), color: "#1f5f8b" } ], "line", "°C");
+drawChart(el("rain"), days, [{ data: DATA.daily.map(d => d.precipitation_mm), color: "#1f5f8b" }], "bar", "mm");
 
 const cell = (v) => `<td>${v === null ? "n/a" : v}</td>`;
 el("months").innerHTML = "<tr><th>Month</th><th>Days</th><th>Avg °C</th><th>Min °C</th><th>Max °C</th><th>Rain mm</th><th>Rainy days</th></tr>" +
@@ -97,7 +135,8 @@ def _rows(con, sql: str) -> list[dict]:
 
 def build_report(con, results: list[CheckResult], out_dir: Path) -> Path:
     data = {
-        "daily": _rows(con, "select * from daily_weather order by day"),
+        # Partial edge days would distort the charts, so only complete days are shown.
+        "daily": _rows(con, "select * from daily_weather where is_complete order by day"),
         "monthly": _rows(con, "select * from monthly_summary order by month"),
         "checks": [
             {
@@ -114,7 +153,6 @@ def build_report(con, results: list[CheckResult], out_dir: Path) -> Path:
     payload = json.dumps(data).replace("<", "\\u003c")
     html = (
         TEMPLATE.replace("__DATA__", payload)
-        .replace("__CHART_JS__", CHART_JS)
         .replace("__GENERATED__", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
     )
     out_dir.mkdir(parents=True, exist_ok=True)
