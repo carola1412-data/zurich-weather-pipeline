@@ -47,6 +47,10 @@ make test
 
 Open `docs/index.html` in a browser to see the dashboard (the version in this repository was built from real data for 8 December 2025 to 7 December 2026). It uses no external libraries, so it also works offline. To replay a saved response without internet: `PYTHONPATH=src python3 -m weather_pipeline run --from-file data/raw/<file>.json`.
 
+## Automation
+
+A GitHub Actions workflow (`.github/workflows/daily.yml`) runs every day at 04:17 UTC: it runs the tests, re-runs the pipeline on the latest 365 days, and commits the refreshed dashboard and CSV. GitHub Pages then publishes the new version. If a data quality check fails, nothing is committed and the dashboard keeps its last good version. You can also start it by hand from the Actions tab.
+
 ## Tests
 
 `make test` runs 8 tests on synthetic values shaped like the API response. They check parsing, de-duplication, the daily aggregation against an independent calculation (including the daylight-saving day), the quality rules and report generation.
@@ -55,7 +59,6 @@ Open `docs/index.html` in a browser to see the dashboard (the version in this re
 
 - Move the SQL models to **dbt**, with built-in tests and documentation.
 - Run the same transformations on **Databricks** (Free Edition) with PySpark and Delta tables.
-- Schedule a daily run with GitHub Actions and publish the dashboard with GitHub Pages.
 - Add air-quality data from the same area and compare it with the weather.
 
 ## Data
