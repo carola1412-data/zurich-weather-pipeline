@@ -1,0 +1,10 @@
+[project]
+name = "zurich-weather-pipeline"
+version = "0.1.0"
+description = "Daily weather data pipeline for Zurich: Open-Meteo, DuckDB, SQL models, data quality checks, static dashboard."
+requires-python = ">=3.10"
+dependencies = ["duckdb>=1.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
