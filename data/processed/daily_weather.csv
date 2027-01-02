@@ -1,6 +1,5 @@
 day,hours_observed,is_complete,temp_min_c,temp_avg_c,temp_max_c,precipitation_mm,is_rainy_day,humidity_avg_pct,wind_max_kmh
-2025-12-28,23,true,-1.7,-0.5,1.9,0.0,false,90.0,10.6
-2025-12-29,24,true,-2.2,-1.1,0.7,0.0,false,95.0,6.7
+2025-12-29,23,true,-2.2,-1.1,0.7,0.0,false,95.0,4.0
 2025-12-30,24,true,-2.8,-0.8,1.1,0.0,false,82.0,11.9
 2025-12-31,24,true,-4.9,-2.4,0.4,0.0,false,72.0,9.7
 2026-01-01,24,true,-6.5,-2.1,2.6,0.0,false,81.0,10.1
@@ -364,4 +363,5 @@ day,hours_observed,is_complete,temp_min_c,temp_avg_c,temp_max_c,precipitation_mm
 2026-12-25,24,true,5.9,7.4,9.2,3.0,true,89.0,8.4
 2026-12-26,24,true,3.8,5.8,7.2,0.0,false,97.0,6.5
 2026-12-27,24,true,3.0,4.7,7.3,5.9,true,92.0,11.7
-2026-12-28,1,false,4.9,4.9,4.9,0.0,false,91.0,8.1
+2026-12-28,24,true,4.8,7.0,9.5,0.2,false,85.0,16.8
+2026-12-29,1,false,7.2,7.2,7.2,0.0,false,88.0,8.6
